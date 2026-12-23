@@ -1,1 +1,1364 @@
-<html></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Team Manager</title>
+<script>
+  // Set the theme before the page paints, so there is no flash.
+  (function () {
+    var saved = localStorage.getItem('tm.theme');
+    var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.dataset.theme = saved || (prefersLight ? 'light' : 'dark');
+  })();
+</script>
+<style>
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --accent:#0A84FF;
+  --red:#FF3B30;
+  --green:#30D158;
+  --amber:#FF9F0A;
+  --radius-xl:22px;
+  --radius-lg:16px;
+}
+:root[data-theme="dark"]{
+  --bg:#000000;
+  --surface:#1C1C1E;
+  --fill:rgba(118,118,128,.28);
+  --text:#F5F5F7;
+  --muted:#98989D;
+  --line:rgba(84,84,88,.6);
+  --glass:rgba(22,22,24,.78);
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F2F2F7;
+  --surface:#FFFFFF;
+  --fill:rgba(120,120,128,.14);
+  --text:#111113;
+  --muted:#6C6C70;
+  --line:rgba(60,60,67,.2);
+  --glass:rgba(255,255,255,.8);
+  --shadow:0 1px 2px rgba(0,0,0,.06);
+  color-scheme:light;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{margin:0}
+body{
+  min-height:100vh;
+  font-family:var(--font);
+  font-size:17px;line-height:1.4;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--fill);font-weight:600;font-size:17px;cursor:pointer;transition:opacity .2s}
+.btn:active{opacity:.7}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-red{background:var(--red);color:#fff}
+.btn-danger{background:none;color:var(--red)}
+.btn-small{min-height:36px;padding:0 14px;font-size:15px;border-radius:11px}
+.icon-btn{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:var(--fill);display:grid;place-items:center;cursor:pointer;color:var(--text);flex:0 0 auto}
+.icon-btn:active{opacity:.6}
+.count-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.spinning svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Fields ---------- */
+.field{display:grid;gap:6px;font-size:15px;font-weight:600;color:var(--muted)}
+.input,.field input,.field textarea,.field select{
+  width:100%;border:0;border-radius:12px;background:var(--fill);
+  padding:13px 14px;font-size:17px;font-weight:400;color:var(--text);
+}
+.field textarea{resize:vertical;min-height:84px}
+.input:focus,.field input:focus,.field textarea:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:0}
+.field input[type="date"]{min-height:48px;color-scheme:inherit}
+.form{display:grid;gap:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.two{grid-template-columns:1fr}}
+.form-error{margin:0;min-height:1.2em;font-size:15px;color:var(--red)}
+.muted{color:var(--muted)}
+
+/* ---------- Login ---------- */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;position:relative}
+.login-card{width:min(400px,100%);background:var(--surface);border-radius:28px;padding:32px 26px;box-shadow:var(--shadow)}
+.login-card h1{font-size:34px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px}
+.login-card .lead{color:var(--muted);margin:0 0 24px}
+.login-card .form{gap:14px}
+.login-card .btn{width:100%;margin-top:8px}
+.login-theme{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;
+  background:var(--glass);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid var(--line);
+}
+.app-name{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.top-actions{display:flex;align-items:center;gap:8px}
+.synced{font-size:13px;color:var(--muted);margin-right:2px}
+@media(max-width:520px){.synced{display:none}}
+
+/* ---------- Page ---------- */
+.page{max-width:820px;margin:0 auto;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 110px)}
+.greet{padding-top:14px}
+.greet h1{font-size:34px;font-weight:800;letter-spacing:-.025em;line-height:1.12;margin:0 0 4px}
+.greet p{margin:0;color:var(--muted)}
+.skel-line{height:18px;border-radius:9px;margin-top:8px}
+
+.card{background:var(--surface);border-radius:var(--radius-xl);padding:6px 16px;margin-top:18px;box-shadow:var(--shadow)}
+.section-head{display:flex;justify-content:space-between;align-items:baseline;margin:26px 2px 12px}
+.section-head h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0}
+.section-head span{color:var(--muted);font-size:15px}
+
+/* Team performance */
+.perf-row{display:grid;gap:8px;width:100%;padding:14px 0;background:none;border:0;border-top:.5px solid var(--line);text-align:left;cursor:pointer}
+.perf-row:first-child{border-top:0}
+.perf-name{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.perf-name small{font-weight:400;color:var(--muted);font-size:14px}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--fill)}
+.bar span{display:block;height:100%}
+.b-done{background:var(--green)}
+.b-blocked{background:var(--amber)}
+.b-pending{background:var(--accent)}
+.perf-counts{font-size:14px;color:var(--muted)}
+
+/* Controls */
+.controls{display:flex;gap:10px;align-items:center;margin:18px 0 4px}
+.segmented{flex:1;display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:11px;background:var(--fill)}
+.segmented button{min-height:38px;border:0;border-radius:9px;background:none;font-weight:600;font-size:15px;color:var(--muted);cursor:pointer}
+.segmented button[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.select{position:relative;flex:0 0 auto}
+.select select{
+  appearance:none;-webkit-appearance:none;
+  min-height:44px;padding:0 38px 0 16px;border:0;border-radius:999px;
+  background:var(--surface);box-shadow:var(--shadow);
+  font-size:15px;font-weight:600;cursor:pointer;max-width:200px;
+}
+.select svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+
+/* Task tiles */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+@media(min-width:720px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{
+  position:relative;display:flex;flex-direction:column;min-width:0;
+  aspect-ratio:1/1;padding:14px;border:0;border-radius:20px;
+  background:var(--surface);box-shadow:var(--shadow);text-align:left;cursor:pointer;overflow:hidden;
+}
+.tile:active{transform:scale(.98)}
+.tile[data-status="Done"] .tile-title{text-decoration:line-through;color:var(--muted)}
+.tile-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tile-title{
+  margin:12px 0 4px;font-size:17px;font-weight:650;line-height:1.25;letter-spacing:-.01em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+}
+.tile-desc{
+  margin:0;font-size:14px;color:var(--muted);line-height:1.35;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+}
+.tile-block{
+  margin:8px 0 0;font-size:13px;color:#FFCC70;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.tile-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:6px;font-size:13px;color:var(--muted)}
+.tile-foot span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.due{flex:0 0 auto;font-weight:600}
+.due.overdue{color:var(--red)}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);background:none;padding:0;cursor:pointer;display:grid;place-items:center;flex:0 0 auto}
+.tick[aria-checked="true"]{background:var(--green);border-color:var(--green)}
+.tick[aria-checked="true"]::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.lock{width:26px;height:26px;display:grid;place-items:center;color:var(--muted);flex:0 0 auto}
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:650;white-space:nowrap;flex:0 0 auto}
+.pill-pending{background:rgba(10,132,255,.16);color:#4DA3FF}
+.pill-done{background:rgba(48,209,88,.16);color:var(--green)}
+.pill-blocked{background:rgba(255,159,10,.18);color:#FFB340}
+.pill-overdue{background:rgba(255,59,48,.16);color:var(--red)}
+
+.skel{background:linear-gradient(90deg,var(--fill) 25%,rgba(128,128,128,.08) 50%,var(--fill) 75%);background-size:200% 100%;animation:shimmer 1.4s ease-in-out infinite}
+.skel-tile{aspect-ratio:1/1;border-radius:20px}
+@keyframes shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+
+.empty{grid-column:1/-1;padding:40px 16px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--text);font-size:20px;font-weight:700;margin-bottom:6px}
+
+/* Calendar */
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 10px}
+.cal-title{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.cal-nav{display:flex;gap:8px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{text-align:center;font-size:12px;font-weight:600;color:var(--muted);padding:4px 0}
+.day{
+  aspect-ratio:1/1;min-width:0;border:0;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:2px;cursor:pointer;
+}
+.day.blank{background:none;box-shadow:none;cursor:default}
+.day-num{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.day.today .day-num{background:var(--accent);color:#fff}
+.dots{display:flex;gap:3px;min-height:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.dot.done{background:var(--green)}
+.dot.blocked{background:var(--amber)}
+.day-count{font-size:11px;color:var(--muted);font-weight:600}
+@media(min-width:720px){.day{aspect-ratio:auto;min-height:92px}.day-num{width:34px;height:34px}}
+.cal-anim-next{animation:slideNext .3s cubic-bezier(.2,.7,.2,1)}
+.cal-anim-prev{animation:slidePrev .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes slideNext{from{opacity:0;transform:translateX(16px)}}
+@keyframes slidePrev{from{opacity:0;transform:translateX(-16px)}}
+
+/* Lists inside sheets */
+.list{display:grid;margin:0 0 8px}
+.list-item{display:flex;align-items:center;gap:12px;width:100%;padding:13px 2px;border:0;border-top:.5px solid var(--line);background:none;text-align:left;cursor:pointer}
+.list-item:first-child{border-top:0}
+.list-item .meta{flex:1;min-width:0}
+.list-item .meta strong{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item .meta small{color:var(--muted);font-size:14px}
+.group-label{font-size:14px;font-weight:600;color:var(--muted);margin:18px 2px 6px}
+.empty-note{padding:18px 2px;color:var(--muted)}
+
+/* Members */
+.member{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:.5px solid var(--line)}
+.member:first-child{border-top:0}
+.member small{display:block;color:var(--muted);font-size:14px}
+.member-actions{display:flex;gap:8px;flex:0 0 auto}
+.pw-row{display:flex;gap:8px;padding:0 0 12px}
+.pw-row input{flex:1;min-width:0;border:0;border-radius:12px;background:var(--fill);padding:11px 13px;font-size:16px}
+
+/* Floating add button (admin) */
+.fab{
+  position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:30;
+  width:62px;height:62px;border:0;border-radius:50%;background:var(--red);color:#fff;
+  display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 28px rgba(255,59,48,.38);
+}
+.fab:active{transform:scale(.94)}
+
+/* Sheets (modals) */
+.modal-root{position:fixed;inset:0;z-index:50}
+.modal-backdrop{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.36);opacity:0;transition:opacity .25s ease}
+.modal-root.open .modal-backdrop{opacity:1}
+.sheet{
+  width:100%;max-width:600px;max-height:90vh;overflow:auto;
+  background:var(--surface);border-radius:28px 28px 0 0;
+  padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 22px);
+  transform:translateY(100%);transition:transform .34s cubic-bezier(.2,.8,.2,1);
+}
+.modal-root.open .sheet{transform:none}
+.grabber{width:38px;height:5px;border-radius:3px;background:var(--fill);margin:4px auto 14px}
+@media(min-width:720px){
+  .modal-backdrop{align-items:center;padding:24px}
+  .sheet{border-radius:28px;transform:scale(.96);opacity:0;transition:transform .25s ease,opacity .25s ease}
+  .modal-root.open .sheet{transform:none;opacity:1}
+  .grabber{display:none}
+}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.sheet-head h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0;font-size:15px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:6px}
+.actions .btn{flex:1 1 auto}
+@media(min-width:520px){.actions .btn{flex:0 0 auto}}
+.blocker-box{padding:12px 14px;border-radius:12px;background:rgba(255,159,10,.14);color:#FFB340;font-size:15px}
+
+/* Toasts */
+.toasts{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:60;display:grid;gap:8px;width:min(420px,calc(100% - 32px))}
+.toast{padding:12px 16px;border-radius:14px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:15px;font-weight:500;animation:toastIn .3s cubic-bezier(.2,.8,.2,1)}
+.toast.error{color:var(--red)}
+.toast.out{opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s}
+@keyframes toastIn{from{opacity:0;transform:translateY(-10px)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="login-screen" class="login" hidden>
+  <button id="login-theme" class="icon-btn login-theme" type="button" aria-label="Switch light or dark mode"></button>
+  <form id="login-form" class="login-card">
+    <h1>Team Manager</h1>
+    <p class="lead">Sign in to see your tasks.</p>
+    <div class="form">
+      <label class="field">Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
+      <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+    </div>
+    <p id="login-error" class="form-error" role="alert" style="margin-top:12px"></p>
+    <button id="login-btn" class="btn btn-primary" type="submit">Sign in</button>
+  </form>
+</section>
+
+<!-- APP -->
+<div id="app" hidden>
+  <header class="topbar">
+    <span class="app-name">Team Manager</span>
+    <div class="top-actions">
+      <span id="synced" class="synced"></span>
+      <button id="bell" class="icon-btn" type="button" aria-label="Notifications">
+        <span class="ico" data-icon="bell"></span>
+        <span id="bell-count" class="count-badge" hidden></span>
+      </button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch light or dark mode"></button>
+      <button id="refresh" class="icon-btn" type="button" aria-label="Refresh tasks"><span class="ico" data-icon="refresh"></span></button>
+      <button id="team-btn" class="icon-btn" type="button" aria-label="Manage team" hidden><span class="ico" data-icon="team"></span></button>
+      <button id="logout" class="icon-btn" type="button" aria-label="Log out"><span class="ico" data-icon="logout"></span></button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="greet">
+      <h1 id="greet-title">Hello</h1>
+      <p id="greet-sub"></p>
+    </section>
+
+    <section id="summary" hidden>
+      <div class="section-head"><h2>Team performance</h2><span>Tap a name to see their tasks</span></div>
+      <div id="summary-card" class="card"></div>
+    </section>
+
+    <div class="controls">
+      <div id="seg" class="segmented" role="tablist" aria-label="Choose a view">
+        <button type="button" role="tab" id="tab-todo" aria-selected="true" aria-controls="view-todo">To-do</button>
+        <button type="button" role="tab" id="tab-cal" aria-selected="false" aria-controls="view-cal">Calendar</button>
+      </div>
+      <label id="filter-wrap" class="select">
+        <span class="sr-only" hidden>Filter tasks</span>
+        <select id="filter" aria-label="Filter tasks"></select>
+        <span class="ico" data-icon="chevron"></span>
+      </label>
+    </div>
+
+    <section id="view-todo" role="tabpanel" aria-labelledby="tab-todo">
+      <div id="tiles" class="tiles"></div>
+    </section>
+
+    <section id="view-cal" role="tabpanel" aria-labelledby="tab-cal" hidden>
+      <div class="cal-head">
+        <h2 id="cal-title" class="cal-title"></h2>
+        <div class="cal-nav">
+          <button id="cal-prev" class="icon-btn" type="button" aria-label="Previous month"><span class="ico" data-icon="left"></span></button>
+          <button id="cal-next" class="icon-btn" type="button" aria-label="Next month"><span class="ico" data-icon="right"></span></button>
+        </div>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+    </section>
+  </main>
+
+  <button id="fab" class="fab" type="button" aria-label="Add a task" hidden><span class="ico" data-icon="plus" data-size="26"></span></button>
+</div>
+
+<div id="modal-root" class="modal-root" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script>
+/* ============================ CONFIG ============================ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbx2jmY1frLcPNFTuItfG7aN0cJT6DBYQXwL14dz7naKAGEK75c8FP3NK2Vn0eyvZyL0/exec';
+const TZ = 'Asia/Colombo';
+const BLOCKED = "Can't Do Today";
+const EVENING_HOUR = 18;
+
+/* ============================ STATE ============================ */
+const state = {
+  token: localStorage.getItem('tm.token'),
+  user: readJSON('tm.user', null),
+  tasks: [],
+  members: [],
+  loaded: false,
+  updatedAt: null,
+  filter: 'all',
+  view: 'todo',
+  cal: null,
+  calAnim: '',
+};
+
+function readJSON(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+
+/* ============================ ICONS ============================ */
+const ICONS = {
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 4v5h-5"/>',
+  team: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  left: '<path d="M15 18l-6-6 6-6"/>',
+  right: '<path d="M9 18l6-6-6-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+};
+
+function icon(name, size) {
+  const s = size || 20;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+}
+
+/** Returns an element containing the icon, for use as a child in h(). */
+function iconNode(name, size) {
+  const span = document.createElement('span');
+  span.style.display = 'inline-grid';
+  span.innerHTML = icon(name, size);
+  return span;
+}
+
+/** Fills every element with data-icon. Icons come from the fixed table above, never from user data. */
+function paintIcons(root) {
+  (root || document).querySelectorAll('[data-icon]').forEach(el => {
+    el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 20);
+  });
+}
+
+/* ============================ HELPERS ============================ */
+const $ = (sel) => document.querySelector(sel);
+const pad = (n) => String(n).padStart(2, '0');
+
+const PROP_KEYS = ['value', 'checked', 'disabled', 'hidden', 'required', 'selected'];
+/** Builds DOM nodes safely. Text is inserted as text, never as HTML. */
+function h(tag, props, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(props || {}).forEach(([key, val]) => {
+    if (val === null || val === undefined) return;
+    if (val === false && !key.startsWith('aria-')) return;
+    if (key === 'class') node.className = val;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), val);
+    else if (PROP_KEYS.includes(key)) node[key] = val;
+    else node.setAttribute(key, typeof val === 'boolean' ? String(val) : val);
+  });
+  children.flat().forEach((child) => {
+    if (child === null || child === undefined || child === false) return;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  });
+  return node;
+}
+
+function keyOf(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function todayKey() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+function tomorrowKey() {
+  const d = parseKey(todayKey());
+  d.setDate(d.getDate() + 1);
+  return keyOf(d);
+}
+
+function colomboHour() {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()));
+  return hour % 24;
+}
+
+function parseKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function shortDate(key) {
+  return parseKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function longDate(key) {
+  return parseKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function labelFor(status) {
+  return status === BLOCKED ? 'Blocked' : status;
+}
+
+function isAdmin() {
+  return Boolean(state.user && state.user.role === 'admin');
+}
+
+function canAct(t) {
+  return Boolean(state.user) && (isAdmin() || t.assignedTo === state.user.name);
+}
+
+function isOverdue(t) {
+  return Boolean(t.date) && t.status !== 'Done' && t.date < todayKey();
+}
+
+function statusClass(status) {
+  return status === 'Done' ? 'done' : status === BLOCKED ? 'blocked' : 'pending';
+}
+
+function statusPill(t) {
+  if (isOverdue(t)) return h('span', { class: 'pill pill-overdue' }, 'Overdue');
+  return h('span', { class: `pill pill-${statusClass(t.status)}` }, labelFor(t.status));
+}
+
+/* ============================ THEME ============================ */
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'dark';
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('tm.theme', theme);
+  renderThemeButtons();
+}
+
+function toggleTheme() {
+  setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+}
+
+function renderThemeButtons() {
+  const next = currentTheme() === 'dark' ? 'sun' : 'moon';
+  ['#theme-toggle', '#login-theme'].forEach(sel => {
+    const btn = $(sel);
+    btn.innerHTML = icon(next, 19);
+  });
+}
+
+/* ============================ NETWORK ============================ */
+async function request(url, options) {
+  let data;
+  try {
+    const res = await fetch(url, options);
+    data = await res.json();
+  } catch {
+    const err = new Error('Can’t reach the server. Check your connection and try again.');
+    err.code = 0;
+    throw err;
+  }
+  if (!data.ok) {
+    const err = new Error(data.error || 'Something went wrong.');
+    err.code = data.code || 500;
+    throw err;
+  }
+  return data;
+}
+
+/** POST as text/plain avoids a CORS preflight request, which Apps Script cannot answer. */
+function api(action, payload = {}) {
+  return request(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, token: state.token, ...payload }),
+  });
+}
+
+function handleError(err) {
+  if (err.code === 401) signOut('Your session ended. Sign in again.');
+  else toast(err.message, 'error');
+}
+
+/* ============================ AUTH ============================ */
+function saveSession(token, user) {
+  state.token = token;
+  state.user = user;
+  localStorage.setItem('tm.token', token);
+  localStorage.setItem('tm.user', JSON.stringify(user));
+}
+
+function showLogin(message = '') {
+  $('#app').hidden = true;
+  $('#login-screen').hidden = false;
+  $('#login-error').textContent = message;
+}
+
+function showApp() {
+  $('#login-screen').hidden = true;
+  $('#app').hidden = false;
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $('#login-btn');
+  $('#login-error').textContent = '';
+  button.disabled = true;
+  button.textContent = 'Signing in…';
+  try {
+    const data = await api('login', { username: form.username.value, password: form.password.value });
+    saveSession(data.token, data.user);
+    form.reset();
+    showApp();
+    state.loaded = false;
+    renderAll();
+    await loadTasks();
+    if (isAdmin()) loadMembers().catch(() => {});
+  } catch (err) {
+    $('#login-error').textContent = err.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Sign in';
+  }
+}
+
+function signOut(message = '') {
+  if (state.token) {
+    request(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'logout', token: state.token }),
+    }).catch(() => {});
+  }
+  state.token = null;
+  state.user = null;
+  state.tasks = [];
+  state.members = [];
+  state.loaded = false;
+  localStorage.removeItem('tm.token');
+  localStorage.removeItem('tm.user');
+  closeModal();
+  showLogin(message);
+}
+
+/* ============================ LOAD ============================ */
+async function loadTasks({ silent = false } = {}) {
+  $('#refresh').classList.add('spinning');
+  try {
+    const data = await request(`${API_URL}?action=tasks&token=${encodeURIComponent(state.token)}`);
+    state.tasks = data.tasks;
+    state.loaded = true;
+    saveSession(state.token, data.user);
+    state.updatedAt = new Date();
+    renderAll();
+    maybeEveningAlert();
+  } catch (err) {
+    if (err.code === 401) signOut('Your session ended. Sign in again.');
+    else if (!silent) toast(err.message, 'error');
+  } finally {
+    $('#refresh').classList.remove('spinning');
+  }
+}
+
+async function loadMembers() {
+  const data = await api('listUsers');
+  state.members = data.users;
+  renderSummary();
+  return data.users;
+}
+
+/* ============================ WRITES ============================ */
+function patchTask(id, patch) {
+  const t = state.tasks.find(x => x.id === id);
+  if (t) Object.assign(t, patch);
+}
+
+function replaceTask(task) {
+  const i = state.tasks.findIndex(x => x.id === task.id);
+  if (i === -1) state.tasks.push(task);
+  else state.tasks[i] = task;
+}
+
+/** Updates the tile at once, then confirms with the server. Rolls back if the server refuses. */
+async function setStatus(task, status, reason = '') {
+  const before = { ...task };
+  patchTask(task.id, { status, blockerReason: status === BLOCKED ? reason : '' });
+  renderAll();
+  try {
+    const data = await api('updateStatus', { id: task.id, status, blockerReason: reason });
+    replaceTask(data.task);
+    renderAll();
+  } catch (err) {
+    replaceTask(before);
+    renderAll();
+    handleError(err);
+  }
+}
+
+function toggleDone(t) {
+  setStatus(t, t.status === 'Done' ? 'Pending' : 'Done', '');
+}
+
+/* ============================ RENDER ============================ */
+function renderAll() {
+  renderHeader();
+  renderGreeting();
+  renderSummary();
+  renderControls();
+  renderTiles();
+  renderCalendar();
+  renderBell();
+  renderFab();
+}
+
+function renderHeader() {
+  const updated = state.updatedAt
+    ? `Updated ${state.updatedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ })}`
+    : '';
+  $('#synced').textContent = updated;
+  $('#team-btn').hidden = !isAdmin();
+  renderThemeButtons();
+}
+
+function renderGreeting() {
+  if (!state.user) return;
+  const name = state.user.name;
+  $('#greet-title').textContent = `Hello, ${name}`;
+  if (!state.loaded) {
+    $('#greet-sub').innerHTML = '<span class="skel skel-line" style="display:block;width:180px"></span>';
+    return;
+  }
+  const scope = isAdmin() ? state.tasks : state.tasks.filter(t => t.assignedTo === name);
+  const left = scope.filter(t => t.status !== 'Done').length;
+  const who = isAdmin() ? 'Your team has' : 'You have';
+  $('#greet-sub').textContent = left === 0
+    ? `${who} no tasks left.`
+    : `${who} ${left} ${left === 1 ? 'task' : 'tasks'} left.`;
+}
+
+function renderSummary() {
+  const section = $('#summary');
+  section.hidden = !isAdmin() || !state.loaded;
+  if (section.hidden) return;
+  const card = $('#summary-card');
+  const people = state.members.filter(m => m.role === 'member');
+  if (!people.length) {
+    card.replaceChildren(h('p', { class: 'empty-note' }, 'No members yet. Add people from the Team button.'));
+    return;
+  }
+  card.replaceChildren(...people.map(m => {
+    const mine = state.tasks.filter(t => t.assignedTo === m.name);
+    const done = mine.filter(t => t.status === 'Done').length;
+    const blocked = mine.filter(t => t.status === BLOCKED).length;
+    const pending = mine.filter(t => t.status === 'Pending').length;
+    const total = mine.length || 1;
+    const pct = (n) => `${(n / total) * 100}%`;
+    return h('button', { class: 'perf-row', type: 'button', onclick: () => setFilter(`member:${m.name}`) },
+      h('div', { class: 'perf-name' },
+        h('span', {}, m.name),
+        h('small', {}, `${mine.length} ${mine.length === 1 ? 'task' : 'tasks'}`)),
+      h('div', { class: 'bar' },
+        done ? h('span', { class: 'b-done', style: `width:${pct(done)}` }) : null,
+        blocked ? h('span', { class: 'b-blocked', style: `width:${pct(blocked)}` }) : null,
+        pending ? h('span', { class: 'b-pending', style: `width:${pct(pending)}` }) : null),
+      h('div', { class: 'perf-counts' }, `${done} done, ${blocked} blocked, ${pending} pending`));
+  }));
+}
+
+/* Filter dropdown: built once per render from the current members */
+function renderControls() {
+  const select = $('#filter');
+  const options = [
+    h('option', { value: 'all' }, 'All tasks'),
+    h('option', { value: 'mine' }, 'My tasks'),
+    h('option', { value: 'Pending' }, 'Pending'),
+    h('option', { value: BLOCKED }, 'Blocked'),
+    h('option', { value: 'Done' }, 'Done'),
+  ];
+  if (isAdmin()) {
+    const people = state.members.filter(m => m.role === 'member');
+    if (people.length) {
+      options.push(h('optgroup', { label: 'Team members' },
+        people.map(m => h('option', { value: `member:${m.name}` }, m.name))));
+    }
+  }
+  select.replaceChildren(...options);
+  select.value = state.filter;
+  if (select.value !== state.filter) {
+    state.filter = 'all';
+    select.value = 'all';
+  }
+
+  const tabTodo = $('#tab-todo');
+  const tabCal = $('#tab-cal');
+  tabTodo.setAttribute('aria-selected', String(state.view === 'todo'));
+  tabCal.setAttribute('aria-selected', String(state.view === 'calendar'));
+  $('#view-todo').hidden = state.view !== 'todo';
+  $('#view-cal').hidden = state.view !== 'calendar';
+  $('#filter-wrap').hidden = state.view !== 'todo';
+}
+
+function setFilter(value) {
+  state.filter = value;
+  setView('todo');
+}
+
+function setView(view) {
+  state.view = view;
+  renderAll();
+}
+
+function matchesFilter(t, key) {
+  if (key === 'all') return true;
+  if (key === 'mine') return t.assignedTo === state.user.name;
+  if (key.startsWith('member:')) return t.assignedTo === key.slice(7);
+  return t.status === key;
+}
+
+function sortTasks(list) {
+  return [...list].sort((a, b) => {
+    const ad = a.date || '9999-12-31';
+    const bd = b.date || '9999-12-31';
+    if (ad !== bd) return ad < bd ? -1 : 1;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+function renderTiles() {
+  const box = $('#tiles');
+  if (!state.loaded) {
+    box.replaceChildren(...Array.from({ length: 4 }, () => h('div', { class: 'skel skel-tile' })));
+    return;
+  }
+  const items = sortTasks(state.tasks.filter(t => matchesFilter(t, state.filter)));
+  if (!items.length) {
+    box.replaceChildren(h('div', { class: 'empty' },
+      h('strong', {}, state.filter === 'all' ? 'No tasks yet.' : 'No tasks here.'),
+      isAdmin() ? 'Tap the red button to add the first one.' : 'Your admin will add tasks here.'));
+    return;
+  }
+  box.replaceChildren(...items.map(tile));
+}
+
+function tile(t) {
+  const mine = canAct(t);
+  return h('article', {
+      class: 'tile',
+      'data-status': t.status,
+      tabindex: '0',
+      role: 'button',
+      onclick: () => openDetail(t.id),
+      onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openDetail(t.id); },
+    },
+    h('div', { class: 'tile-top' },
+      mine ? tickButton(t) : h('span', { class: 'lock', title: 'View only' }, iconNode('lock', 16)),
+      statusPill(t)),
+    h('h3', { class: 'tile-title' }, t.task),
+    t.description ? h('p', { class: 'tile-desc' }, t.description) : null,
+    t.status === BLOCKED && t.blockerReason ? h('p', { class: 'tile-block' }, t.blockerReason) : null,
+    h('div', { class: 'tile-foot' },
+      h('span', {}, t.assignedTo),
+      t.date ? h('span', { class: isOverdue(t) ? 'due overdue' : 'due' }, shortDate(t.date)) : null));
+}
+
+function tickButton(t) {
+  const done = t.status === 'Done';
+  return h('button', {
+    class: 'tick',
+    type: 'button',
+    role: 'checkbox',
+    'aria-checked': done,
+    'aria-label': `Mark ${t.task} ${done ? 'not done' : 'done'}`,
+    onclick: (e) => { e.stopPropagation(); toggleDone(t); },
+  });
+}
+
+/* ----- Calendar ----- */
+function renderCalendar(direction) {
+  if (!state.cal) {
+    const [y, m] = todayKey().split('-');
+    state.cal = { year: Number(y), month: Number(m) - 1 };
+  }
+  const { year, month } = state.cal;
+  $('#cal-title').textContent = new Date(year, month, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+  const byDay = {};
+  state.tasks.forEach(t => {
+    if (!t.date) return;
+    (byDay[t.date] = byDay[t.date] || []).push(t);
+  });
+
+  const today = todayKey();
+  const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => h('div', { class: 'dow' }, d));
+  const offset = new Date(year, month, 1).getDay();
+  for (let i = 0; i < offset; i++) cells.push(h('div', { class: 'day blank', 'aria-hidden': 'true' }));
+
+  const total = new Date(year, month + 1, 0).getDate();
+  for (let d = 1; d <= total; d++) {
+    const key = `${year}-${pad(month + 1)}-${pad(d)}`;
+    const events = byDay[key] || [];
+    cells.push(h('button', {
+      class: `day${key === today ? ' today' : ''}`,
+      type: 'button',
+      'aria-label': `${longDate(key)}, ${events.length} ${events.length === 1 ? 'task' : 'tasks'}`,
+      onclick: () => openDay(key),
+    },
+      h('span', { class: 'day-num' }, d),
+      h('span', { class: 'dots' }, events.slice(0, 3).map(t => h('i', { class: `dot ${statusClass(t.status)}` }))),
+      events.length > 3 ? h('span', { class: 'day-count' }, `+${events.length - 3}`) : null));
+  }
+  while (cells.length % 7) cells.push(h('div', { class: 'day blank', 'aria-hidden': 'true' }));
+
+  const grid = $('#cal-grid');
+  grid.replaceChildren(...cells);
+  if (direction) {
+    grid.classList.remove('cal-anim-next', 'cal-anim-prev');
+    void grid.offsetWidth;
+    grid.classList.add(direction);
+  }
+}
+
+function shiftMonth(step) {
+  const d = new Date(state.cal.year, state.cal.month + step, 1);
+  state.cal = { year: d.getFullYear(), month: d.getMonth() };
+  renderCalendar(step > 0 ? 'cal-anim-next' : 'cal-anim-prev');
+}
+
+/* ----- Floating add button and bell ----- */
+function renderFab() {
+  $('#fab').hidden = !isAdmin();
+}
+
+function tomorrowTasks() {
+  if (!state.loaded || !state.user) return [];
+  return state.tasks
+    .filter(t => t.date === tomorrowKey())
+    .filter(t => isAdmin() || t.assignedTo === state.user.name)
+    .sort((a, b) => (a.assignedTo.localeCompare(b.assignedTo)) || a.task.localeCompare(b.task));
+}
+
+function renderBell() {
+  const count = tomorrowTasks().length;
+  const badge = $('#bell-count');
+  badge.hidden = count === 0;
+  badge.textContent = String(count);
+}
+
+/* ============================ SHEETS ============================ */
+let sheetTimer = null;
+
+function openModal(title, body) {
+  const root = $('#modal-root');
+  clearTimeout(sheetTimer);
+  const card = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title' },
+    h('div', { class: 'grabber', 'aria-hidden': 'true' }),
+    h('div', { class: 'sheet-head' },
+      h('h2', { id: 'sheet-title' }, title),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => closeModal() }, iconNode('x', 18))),
+    body);
+  root.replaceChildren(h('div', {
+    class: 'modal-backdrop',
+    onclick: (e) => { if (e.target === e.currentTarget) closeModal(); },
+  }, card));
+  root.hidden = false;
+  requestAnimationFrame(() => root.classList.add('open'));
+  const first = card.querySelector('input, textarea, select');
+  if (first) first.focus();
+}
+
+function closeModal() {
+  const root = $('#modal-root');
+  if (root.hidden) return;
+  root.classList.remove('open');
+  clearTimeout(sheetTimer);
+  sheetTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 260);
+}
+
+function toast(message, kind = 'ok') {
+  const item = h('div', { class: `toast${kind === 'error' ? ' error' : ''}`, role: 'status' }, message);
+  $('#toasts').append(item);
+  setTimeout(() => {
+    item.classList.add('out');
+    setTimeout(() => item.remove(), 260);
+  }, 3400);
+}
+
+/* ----- Day popup ----- */
+function openDay(key) {
+  const list = sortTasks(state.tasks.filter(t => t.date === key));
+  const body = h('div', { class: 'form' },
+    list.length
+      ? h('div', { class: 'list' }, list.map(t => h('button', { class: 'list-item', type: 'button', onclick: () => openDetail(t.id) },
+          h('i', { class: `dot ${statusClass(t.status)}`, style: 'width:10px;height:10px;flex:0 0 auto' }),
+          h('span', { class: 'meta' }, h('strong', {}, t.task), h('small', {}, t.assignedTo)),
+          statusPill(t))))
+      : h('p', { class: 'empty-note' }, 'Nothing planned for this day.'),
+    isAdmin()
+      ? h('button', { class: 'btn btn-red', type: 'button', onclick: () => openTaskForm(null, key) }, 'Add task on this day')
+      : null);
+  openModal(longDate(key), body);
+}
+
+/* ----- Task detail ----- */
+function openDetail(id) {
+  const t = state.tasks.find(x => x.id === id);
+  if (!t) return;
+  const mine = canAct(t);
+  const actions = [];
+  if (mine) {
+    actions.push(h('button', {
+      class: 'btn btn-primary', type: 'button',
+      onclick: () => { closeModal(); toggleDone(t); },
+    }, t.status === 'Done' ? 'Mark pending' : 'Mark done'));
+    actions.push(h('button', { class: 'btn', type: 'button', onclick: () => openBlockerModal(t) },
+      t.status === BLOCKED ? 'Change reason' : 'Can’t do today'));
+  }
+  if (isAdmin()) {
+    actions.push(h('button', { class: 'btn', type: 'button', onclick: () => openTaskForm(t) }, 'Edit'));
+    actions.push(deleteButton(t));
+  }
+
+  const body = h('div', { class: 'form' },
+    h('dl', { class: 'facts' },
+      h('dt', {}, 'Assigned to'), h('dd', {}, t.assignedTo || 'Nobody'),
+      h('dt', {}, 'Date'), h('dd', {}, t.date ? longDate(t.date) : 'No date'),
+      h('dt', {}, 'Status'), h('dd', {}, statusPill(t)),
+      h('dt', {}, 'Updated'), h('dd', {}, t.updatedBy ? `${t.updatedBy} at ${t.updatedAt}` : 'Not changed yet')),
+    h('p', { style: `margin:0;${t.description ? '' : 'color:var(--muted)'}` }, t.description || 'No description.'),
+    t.status === BLOCKED && t.blockerReason ? h('div', { class: 'blocker-box' }, 'Blocked: ', t.blockerReason) : null,
+    !mine && !isAdmin() ? h('p', { class: 'muted', style: 'margin:0' }, `Only ${t.assignedTo} can update this task.`) : null,
+    actions.length ? h('div', { class: 'actions' }, actions) : null);
+  openModal(t.task, body);
+}
+
+function deleteButton(t) {
+  let armed = false;
+  const btn = h('button', { class: 'btn btn-danger', type: 'button' }, 'Delete');
+  btn.addEventListener('click', async () => {
+    if (!armed) {
+      armed = true;
+      btn.textContent = 'Tap again to delete';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await api('deleteTask', { id: t.id });
+      state.tasks = state.tasks.filter(x => x.id !== t.id);
+      closeModal();
+      renderAll();
+      toast('Task deleted.');
+    } catch (err) {
+      btn.disabled = false;
+      handleError(err);
+    }
+  });
+  return btn;
+}
+
+function openBlockerModal(t) {
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  const input = h('textarea', {
+    rows: 3,
+    maxlength: 200,
+    placeholder: 'For example: waiting on client footage',
+    value: t.blockerReason || '',
+  });
+  const save = () => {
+    const reason = input.value.trim();
+    if (!reason) {
+      error.textContent = 'Add a short reason so the team knows what is blocking this.';
+      input.focus();
+      return;
+    }
+    closeModal();
+    setStatus(t, BLOCKED, reason);
+  };
+  openModal('Can’t do this today?', h('div', { class: 'form' },
+    h('label', { class: 'field' }, 'What’s blocking it?', input),
+    error,
+    h('div', { class: 'actions' },
+      t.status === BLOCKED ? h('button', { class: 'btn btn-danger', type: 'button', onclick: () => { closeModal(); setStatus(t, 'Pending', ''); } }, 'Clear block') : null,
+      h('button', { class: 'btn', type: 'button', onclick: () => closeModal() }, 'Cancel'),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: save }, 'Save'))));
+}
+
+/* ----- Add or edit a task (admin) ----- */
+async function openTaskForm(task = null, defaultDate = '') {
+  if (!state.members.length) {
+    try { await loadMembers(); } catch (err) { handleError(err); return; }
+  }
+  const choices = state.members.filter(m => m.role === 'member' && (m.active || (task && m.name === task.assignedTo)));
+  if (!choices.length) {
+    toast('Add a team member first, from the Team button.', 'error');
+    return;
+  }
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  const title = h('input', { type: 'text', maxlength: 120, value: task ? task.task : '', placeholder: 'For example: Post promo reel' });
+  const desc = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'Steps, links, or anything they need' });
+  desc.value = task ? task.description : '';
+  const assignee = h('select', {}, choices.map(m => h('option', {
+    value: m.name,
+    selected: task ? m.name === task.assignedTo : false,
+  }, m.active ? m.name : `${m.name} (blocked)`)));
+  const date = h('input', { type: 'date', value: task ? (task.date || '') : defaultDate });
+
+  const saveBtn = h('button', { class: 'btn btn-red', type: 'button' }, task ? 'Save changes' : 'Add task');
+  saveBtn.addEventListener('click', async () => {
+    const payload = {
+      task: title.value.trim(),
+      description: desc.value.trim(),
+      assignedTo: assignee.value,
+      date: date.value,
+    };
+    if (!payload.task) {
+      error.textContent = 'Add a title for the task.';
+      title.focus();
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      const data = task
+        ? await api('updateTask', { id: task.id, ...payload })
+        : await api('createTask', payload);
+      replaceTask(data.task);
+      closeModal();
+      renderAll();
+      toast(task ? 'Task saved.' : 'Task added.');
+    } catch (err) {
+      saveBtn.disabled = false;
+      error.textContent = err.message;
+    }
+  });
+
+  openModal(task ? 'Edit task' : 'New task', h('div', { class: 'form' },
+    h('label', { class: 'field' }, 'Title', title),
+    h('label', { class: 'field' }, 'Description', desc),
+    h('div', { class: 'two' },
+      h('label', { class: 'field' }, 'Assign to', assignee),
+      h('label', { class: 'field' }, 'Date', date)),
+    error,
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn', type: 'button', onclick: () => closeModal() }, 'Cancel'),
+      saveBtn)));
+}
+
+/* ----- Notifications ----- */
+function getAlerts() {
+  return readJSON('tm.alerts', []);
+}
+
+function addAlert(title, body) {
+  const alerts = [{ title, body, at: new Date().toISOString() }, ...getAlerts()].slice(0, 20);
+  localStorage.setItem('tm.alerts', JSON.stringify(alerts));
+}
+
+/** Runs once a day after 6 p.m. (Colombo time) while the app is open. */
+function maybeEveningAlert() {
+  if (!state.token || !state.loaded) return;
+  if (colomboHour() < EVENING_HOUR) return;
+  const day = todayKey();
+  if (localStorage.getItem('tm.alertDay') === day) return;
+  localStorage.setItem('tm.alertDay', day);
+
+  const items = tomorrowTasks();
+  if (!items.length) return;
+  const title = 'Tomorrow’s work';
+  const n = items.length;
+  const body = isAdmin()
+    ? `${n} ${n === 1 ? 'task is' : 'tasks are'} due across the team tomorrow.`
+    : `You have ${n} ${n === 1 ? 'task' : 'tasks'} due tomorrow.`;
+  addAlert(title, body);
+  toast(`${title}: ${body}`);
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body });
+    }
+  } catch { /* some mobile browsers block direct notifications; the in-app alert still shows */ }
+  renderBell();
+}
+
+function openNotifications() {
+  const items = tomorrowTasks();
+  const alerts = getAlerts();
+  const canAsk = 'Notification' in window && Notification.permission === 'default';
+
+  const tomorrowBody = items.length
+    ? h('div', { class: 'list' }, items.map(t => h('button', { class: 'list-item', type: 'button', onclick: () => openDetail(t.id) },
+        h('span', { class: 'meta' },
+          h('strong', {}, t.task),
+          h('small', {}, isAdmin() ? t.assignedTo : (t.description || 'Your task'))),
+        statusPill(t))))
+    : h('p', { class: 'empty-note' }, 'Nothing due tomorrow.');
+
+  const alertBody = alerts.length
+    ? h('div', { class: 'list' }, alerts.map(a => h('div', { class: 'list-item', style: 'cursor:default' },
+        h('span', { class: 'meta' },
+          h('strong', {}, a.title),
+          h('small', {}, `${a.body} ${new Date(a.at).toLocaleString('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)))))
+    : h('p', { class: 'empty-note' }, 'No alerts yet. You’ll get one each evening at 6 p.m. if tasks are due tomorrow.');
+
+  openModal('Notifications', h('div', { class: 'form' },
+    h('p', { class: 'group-label', style: 'margin:0' }, `Tomorrow, ${longDate(tomorrowKey())}`),
+    tomorrowBody,
+    h('p', { class: 'group-label', style: 'margin:0' }, 'Alerts'),
+    alertBody,
+    canAsk
+      ? h('button', {
+          class: 'btn', type: 'button',
+          onclick: async () => {
+            const result = await Notification.requestPermission();
+            toast(result === 'granted' ? 'Phone alerts are on.' : 'Alerts stay in the app.');
+          },
+        }, 'Turn on phone alerts')
+      : null));
+}
+
+/* ----- Team (admin) ----- */
+async function openTeam() {
+  const body = h('div', { class: 'form' }, h('p', { class: 'muted', style: 'margin:0' }, 'Loading team…'));
+  openModal('Team', body);
+  try {
+    await loadMembers();
+  } catch (err) {
+    closeModal();
+    handleError(err);
+    return;
+  }
+  renderTeamBody(body);
+}
+
+function renderTeamBody(body) {
+  const name = h('input', { placeholder: 'Full name' });
+  const username = h('input', { placeholder: 'Login name', autocomplete: 'off', autocapitalize: 'none' });
+  const password = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'new-password' });
+  const role = h('select', {}, h('option', { value: 'member' }, 'Member'), h('option', { value: 'admin' }, 'Admin'));
+  const error = h('p', { class: 'form-error', role: 'alert' });
+
+  const addBtn = h('button', { class: 'btn btn-primary', type: 'button' }, 'Add member');
+  addBtn.addEventListener('click', async () => {
+    error.textContent = '';
+    addBtn.disabled = true;
+    try {
+      const data = await api('addUser', {
+        name: name.value.trim(),
+        username: username.value.trim(),
+        password: password.value,
+        role: role.value,
+      });
+      state.members.push(data.user);
+      name.value = '';
+      username.value = '';
+      password.value = '';
+      refreshMembers();
+      renderControls();
+      renderSummary();
+      toast(`${data.user.name} added.`);
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      addBtn.disabled = false;
+    }
+  });
+
+  body.replaceChildren(
+    h('div', { class: 'section-head', style: 'margin:0 0 4px' }, h('h2', { style: 'font-size:20px' }, 'Members')),
+    h('div', { id: 'team-members' }, state.members.map(memberRow)),
+    h('div', { class: 'section-head', style: 'margin:22px 0 10px' }, h('h2', { style: 'font-size:20px' }, 'Add a member')),
+    h('div', { class: 'form' },
+      h('div', { class: 'two' },
+        h('label', { class: 'field' }, 'Name', name),
+        h('label', { class: 'field' }, 'Login name', username)),
+      h('div', { class: 'two' },
+        h('label', { class: 'field' }, 'Password', password),
+        h('label', { class: 'field' }, 'Role', role)),
+      error,
+      h('div', { class: 'actions' }, addBtn)));
+}
+
+function memberRow(m) {
+  const me = m.userId === state.user.userId;
+
+  const toggle = h('button', {
+    class: 'btn btn-small',
+    type: 'button',
+    disabled: me,
+    title: me ? 'You can’t block your own account' : undefined,
+  }, m.active ? 'Block' : 'Unblock');
+  toggle.addEventListener('click', async () => {
+    toggle.disabled = true;
+    try {
+      const data = await api('setUserActive', { userId: m.userId, active: !m.active });
+      Object.assign(m, data.user);
+      refreshMembers();
+      renderSummary();
+      toast(`${m.name} ${m.active ? 'unblocked' : 'blocked'}.`);
+    } catch (err) {
+      toggle.disabled = false;
+      handleError(err);
+    }
+  });
+
+  const pwInput = h('input', { type: 'password', placeholder: 'New password', autocomplete: 'new-password' });
+  const pwSave = h('button', { class: 'btn btn-small btn-primary', type: 'button' }, 'Save');
+  const pwRow = h('div', { class: 'pw-row', hidden: true }, pwInput, pwSave);
+  pwSave.addEventListener('click', async () => {
+    pwSave.disabled = true;
+    try {
+      await api('setUserPassword', { userId: m.userId, password: pwInput.value });
+      pwInput.value = '';
+      pwRow.hidden = true;
+      toast(me
+        ? 'Your password changed. Sign in again.'
+        : `Password updated for ${m.name}.`);
+      if (me) signOut('Password changed. Sign in with the new one.');
+    } catch (err) {
+      handleError(err);
+    } finally {
+      pwSave.disabled = false;
+    }
+  });
+
+  const pwToggle = h('button', {
+    class: 'btn btn-small',
+    type: 'button',
+    onclick: () => {
+      pwRow.hidden = !pwRow.hidden;
+      if (!pwRow.hidden) pwInput.focus();
+    },
+  }, 'Password');
+
+  return h('div', { class: 'member-wrap' },
+    h('div', { class: 'member' },
+      h('div', {},
+        h('strong', { style: 'font-weight:600' }, m.name, me ? h('small', { style: 'display:inline;margin-left:6px' }, '(you)') : null),
+        h('small', {}, `${m.username}, ${m.role}${m.active ? '' : ', blocked'}`)),
+      h('div', { class: 'member-actions' }, pwToggle, toggle)),
+    pwRow);
+}
+
+function refreshMembers() {
+  const box = $('#team-members');
+  if (box) box.replaceChildren(...state.members.map(memberRow));
+}
+
+/* ============================ INIT ============================ */
+function init() {
+  paintIcons();
+  renderThemeButtons();
+
+  $('#login-form').addEventListener('submit', handleLogin);
+  $('#login-theme').addEventListener('click', toggleTheme);
+  $('#theme-toggle').addEventListener('click', toggleTheme);
+  $('#logout').addEventListener('click', () => signOut());
+  $('#refresh').addEventListener('click', () => loadTasks());
+  $('#bell').addEventListener('click', openNotifications);
+  $('#team-btn').addEventListener('click', openTeam);
+  $('#fab').addEventListener('click', () => openTaskForm(null));
+  $('#tab-todo').addEventListener('click', () => setView('todo'));
+  $('#tab-cal').addEventListener('click', () => setView('calendar'));
+  $('#filter').addEventListener('change', (e) => { state.filter = e.target.value; renderTiles(); });
+  $('#cal-prev').addEventListener('click', () => shiftMonth(-1));
+  $('#cal-next').addEventListener('click', () => shiftMonth(1));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+  // Pull teammates' changes every minute, and check for the 6 p.m. alert, unless a sheet is open.
+  setInterval(() => {
+    if (!state.token || document.hidden) return;
+    maybeEveningAlert();
+    if (!$('#modal-root').classList.contains('open')) loadTasks({ silent: true });
+  }, 60000);
+
+  if (state.token && state.user) {
+    showApp();
+    renderAll();
+    loadTasks();
+    if (isAdmin()) loadMembers().catch(() => {});
+  } else {
+    showLogin();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
